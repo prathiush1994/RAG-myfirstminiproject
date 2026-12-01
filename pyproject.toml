@@ -8,7 +8,9 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "chromadb>=1.5.9",
     "fastapi[standard]>=0.165.0",
+    "ollama>=0.6.3",
 ]
 
 [project.scripts]
