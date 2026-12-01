@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from pydantic import BaseModel
 import json
 import chromadb
 import ollama
@@ -43,3 +44,53 @@ def store_document(data):
         metadatas=metadatas
     )
 
+store_document(data)
+
+class QuestionRequest(BaseModel):
+    question: str
+
+
+def user_prompt(content, question):
+    return f"""
+        Answer the question using document content below:
+        Document content : {content}
+        Question : {question}
+        instructions :
+         - use only the provided document context.
+         - Give a clear and simple answer.
+         - if the answer is not available in the context, say that
+         the imformatio was not found.
+    """
+
+
+@app.post("/ask")
+def ask_question(request: QuestionRequest):
+    if collections.count() == 0:
+        return {"message": "No documents available"}
+
+    question_embedded = text_embedding(request.question)
+    result = collections.query(
+        query_embeddings=question_embedded,
+        n_results=min(3, collections.count())
+    )
+    retrieve_chunks = result["documents"][0]
+    content = "\n".join(retrieve_chunks)
+
+    response = ollama.chat(
+        model="llama3.2:1b",
+        messages=[
+            {
+                "role": "system",
+                "content": "you are a document question-answer assistance"
+            },
+            {
+                "role": "user",
+                "content": user_prompt(content, request.question)
+            }
+        ]
+    )
+
+    return {
+        "question": request.question,
+        "Answer": response["message"]["content"]
+    }
